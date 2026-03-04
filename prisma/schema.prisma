@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum DepositMethod {
+  CREDIT_CARD
+  BANK_ACCOUNT
+}
+
+enum PayoutStatus {
+  PENDING
+  PAID
+}
+
+model User {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  passwordHash   String
+  name           String
+  balance        Decimal   @default(0) @db.Decimal(10, 2)
+  sessionVersion Int       @default(0)
+  createdAt      DateTime  @default(now())
+
+  deposits  Deposit[]
+  purchases Purchase[]
+
+  @@map("users")
+}
+
+model Partner {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  passwordHash   String
+  name           String
+  websiteName    String
+  websiteUrl     String
+  apiKey         String   @unique @default(cuid())
+  balance        Decimal  @default(0) @db.Decimal(10, 2)
+  sessionVersion Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  articles Article[]
+  payouts  Payout[]
+
+  @@map("partners")
+}
+
+model Deposit {
+  id        String        @id @default(cuid())
+  userId    String
+  amount    Decimal       @db.Decimal(10, 2)
+  method    DepositMethod
+  last4     String
+  createdAt DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("deposits")
+}
+
+model Article {
+  id        String   @id @default(cuid())
+  partnerId String
+  url       String
+  title     String
+  price     Decimal  @db.Decimal(10, 2)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  partner   Partner    @relation(fields: [partnerId], references: [id])
+  purchases Purchase[]
+
+  @@unique([partnerId, url])
+  @@map("articles")
+}
+
+model Purchase {
+  id         String   @id @default(cuid())
+  userId     String
+  articleId  String
+  amountPaid Decimal  @db.Decimal(10, 2)
+  createdAt  DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id])
+  article Article @relation(fields: [articleId], references: [id])
+
+  @@unique([userId, articleId])
+  @@map("purchases")
+}
+
+model Payout {
+  id        String       @id @default(cuid())
+  partnerId String
+  amount    Decimal      @db.Decimal(10, 2)
+  status    PayoutStatus @default(PENDING)
+  paidAt    DateTime?
+  createdAt DateTime     @default(now())
+
+  partner Partner @relation(fields: [partnerId], references: [id])
+
+  @@map("payouts")
+}
